@@ -11,6 +11,8 @@ class MainWindow;
 }
 QT_END_NAMESPACE
 
+class ContactDialog;
+
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -32,6 +34,8 @@ private slots:
     void on_spinBoxStep_valueChanged(int value);
     void on_pushButtonExportImage_clicked();
     void on_pushButtonExportVideo_clicked();
+    void on_pushButtonContacts_clicked();
+    void onContactsStateChanged();
 
 signals:
     void new_directory(QString directory);
@@ -39,5 +43,6 @@ signals:
 
 private:
     Ui::MainWindow *ui;
+    ContactDialog *contactDialog = nullptr;
 };
 #endif // MAINWINDOW_H

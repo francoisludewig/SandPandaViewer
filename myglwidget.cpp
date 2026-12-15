@@ -82,6 +82,7 @@ void MyGLWidget::reset()
 void MyGLWidget::initializeGL()
 {
     this->initializeOpenGLFunctions();
+    contactRenderer.initialize();
 }
 
 void MyGLWidget::drawCylinder(double r)
@@ -184,7 +185,23 @@ void MyGLWidget::paintGL()
     glClearColor(1.0f, 1.0f, 1.0f, 0.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    sphr.Draw(currentFile);
+    // Grains : taille normale, réduite ou masqués lorsque les contacts sont affichés
+    const bool showContacts = ctr.isLoaded() && contactDisplay.showContacts;
+    if (!showContacts || contactDisplay.grains == ContactDisplaySettings::Grains::Normal)
+        sphr.Draw(currentFile);
+    else if (contactDisplay.grains == ContactDisplaySettings::Grains::Reduced)
+        sphr.Draw(currentFile, ContactDisplaySettings::reducedGrainScale);
+
+    drawnContacts = 0;
+    if (showContacts) {
+        const auto &contacts = ctr.frame(currentFile);
+        drawnContacts = contactRenderer.draw(contacts, sphr, currentFile,
+                                             ContactRenderer::reference(contacts, ctr, contactDisplay),
+                                             contactDisplay);
+    }
+    if (ctr.isLoaded())
+        emit contactsDrawn();
+
     if(drawContainer) {
         plr.Draw(currentFile, isLineContainer);
     }
@@ -241,7 +258,7 @@ bool MyGLWidget::exportCurrentImage(const QString &path)
 
 bool MyGLWidget::exportVideo(const QString &path, int fps, int first, int last, int step)
 {
-    if (exporting || loading || sphr.getN() == 0 || step < 1)
+    if (exporting || loading || loadingContacts || sphr.getN() == 0 || step < 1)
         return false;
     first = std::clamp(first, 0, sphr.getN() - 1);
     last = std::clamp(last, first, sphr.getN() - 1);
@@ -356,7 +373,7 @@ bool MyGLWidget::exportVideo(const QString &path, int fps, int first, int last, 
 
 void MyGLWidget::loadDirectory(QString directory)
 {
-    if (exporting)
+    if (exporting || loadingContacts)
         return;
     if (loading)
         return;
@@ -400,20 +417,26 @@ void MyGLWidget::loadDirectory(QString directory)
     connect(progress, &QProgressDialog::canceled,
             watcher, &QFutureWatcher<SimulationData>::cancel);
 
-    connect(watcher, &QFutureWatcher<SimulationData>::finished, this, [this, watcher, progress]() {
+    connect(watcher, &QFutureWatcher<SimulationData>::finished, this, [this, watcher, progress, directory]() {
         QFuture<SimulationData> future = watcher->future();
+        bool loaded = false;
         if (!future.isCanceled() && future.resultCount() > 0) {
+            loaded = true;
             // De retour dans le thread graphique : on remplace les données d'un bloc
             SimulationData data = future.takeResult();
             sphr = std::move(data.spheres);
             plr = std::move(data.containers);
             fileNumbers = std::move(data.fileNumbers);
+            currentDirectory = directory;
+            ctr.clear();   // les contacts d'une simulation précédente ne sont plus valables
             reset();
         }
         progress->close();
         progress->deleteLater();
         watcher->deleteLater();
         loading = false;
+        if (loaded)
+            detectContacts();
     });
 
     watcher->setFuture(QtConcurrent::run(loadSimulation, directory, selection));
@@ -537,3 +560,115 @@ void MyGLWidget::prepare()
     glLightf(GL_LIGHT0,GL_LINEAR_ATTENUATION,.0f);
 }
 
+
+// ---------------------------------------------------------------------------
+//  Contacts
+// ---------------------------------------------------------------------------
+
+namespace {
+QString humanSize(std::uint64_t bytes)
+{
+    const char *units[] = {"o", "Ko", "Mo", "Go", "To"};
+    double v = static_cast<double>(bytes);
+    int u = 0;
+    while (v >= 1024 && u < 4) {
+        v /= 1024;
+        ++u;
+    }
+    return QString("%1 %2").arg(v, 0, 'f', u == 0 ? 0 : 1).arg(units[u]);
+}
+} // namespace
+
+void MyGLWidget::detectContacts()
+{
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    contactDetection = ContactRepository::detect(currentDirectory.toStdString(), fileNumbers);
+    QApplication::restoreOverrideCursor();
+    emit contactsStateChanged();
+
+    if (!contactsDetected())
+        return;
+
+    // Les contacts ne sont jamais chargés sans l'accord de l'utilisateur
+    const auto answer = QMessageBox::question(
+        window(), tr("Données de contact"),
+        tr("Des données de contact ont été détectées pour %1 des %2 images chargées.\n\n"
+           "Contacts : %3\nSur disque : %4 (%5)\nMémoire nécessaire : environ %6\n\n"
+           "Voulez-vous les charger maintenant ?\n"
+           "(Vous pourrez aussi les charger plus tard avec le bouton « Contacts ».)")
+            .arg(contactDetection.filesFound)
+            .arg(fileNumbers.size())
+            .arg(contactDetection.contactCount)
+            .arg(humanSize(contactDetection.diskBytes))
+            .arg(contactDetection.anyBinary ? tr("binaire") : tr("texte"))
+            .arg(humanSize(contactDetection.memoryBytes())),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (answer == QMessageBox::Yes)
+        loadContacts();
+}
+
+void MyGLWidget::loadContacts()
+{
+    if (loading || loadingContacts || exporting || !contactsDetected() || sphr.getN() == 0)
+        return;
+    loadingContacts = true;
+    emit contactsStateChanged();
+
+    auto *progress = new QProgressDialog(tr("Chargement des contacts..."), tr("Annuler"), 0, 0, window());
+    progress->setWindowTitle(tr("Chargement des contacts"));
+    progress->setWindowModality(Qt::WindowModal);
+    progress->setMinimumDuration(0);
+    progress->setAutoClose(false);
+    progress->setAutoReset(false);
+    progress->setValue(0);
+
+    auto *watcher = new QFutureWatcher<ContactRepository>(this);
+    connect(watcher, &QFutureWatcher<ContactRepository>::progressRangeChanged,
+            progress, &QProgressDialog::setRange);
+    connect(watcher, &QFutureWatcher<ContactRepository>::progressValueChanged,
+            progress, &QProgressDialog::setValue);
+    connect(watcher, &QFutureWatcher<ContactRepository>::progressTextChanged,
+            progress, &QProgressDialog::setLabelText);
+    connect(progress, &QProgressDialog::canceled,
+            watcher, &QFutureWatcher<ContactRepository>::cancel);
+
+    connect(watcher, &QFutureWatcher<ContactRepository>::finished, this, [this, watcher, progress]() {
+        QFuture<ContactRepository> future = watcher->future();
+        if (!future.isCanceled() && future.resultCount() > 0)
+            ctr = future.takeResult();
+        progress->close();
+        progress->deleteLater();
+        watcher->deleteLater();
+        loadingContacts = false;
+        emit contactsStateChanged();
+        update();
+    });
+
+    watcher->setFuture(QtConcurrent::run(::loadContacts, currentDirectory, fileNumbers,
+                                         sphr.numToIndex()));
+}
+
+void MyGLWidget::unloadContacts()
+{
+    if (loadingContacts)
+        return;
+    ctr.clear();
+    emit contactsStateChanged();
+    update();
+}
+
+void MyGLWidget::setContactSettings(const ContactDisplaySettings &settings)
+{
+    contactDisplay = settings;
+    update();
+}
+
+int MyGLWidget::currentContactCount() const
+{
+    return static_cast<int>(ctr.frame(currentFile).size());
+}
+
+double MyGLWidget::currentReferenceForce() const
+{
+    return ContactRenderer::reference(ctr.frame(currentFile), ctr, contactDisplay);
+}

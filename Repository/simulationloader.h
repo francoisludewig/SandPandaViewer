@@ -7,6 +7,7 @@
 
 #include "Repository/sphererepository.h"
 #include "Repository/containerrepository.h"
+#include "Repository/contactrepository.h"
 
 // Données d'une simulation chargée hors du thread graphique,
 // puis transférées d'un bloc vers MyGLWidget.
@@ -24,5 +25,13 @@ struct SimulationData
 void loadSimulation(QPromise<SimulationData>& promise,
                     QString directory,
                     std::vector<int> fileNumbers);
+
+// Chargement des contacts (Out/contactD_<n>.bin ou .txt) dans un thread secondaire.
+// Proposé seulement si des fichiers de contacts ont été détectés : ils sont volumineux.
+// numToIndex : table n° SandPanda -> indice de sphère (SphereRepository::numToIndex()).
+void loadContacts(QPromise<ContactRepository>& promise,
+                  QString directory,
+                  std::vector<int> fileNumbers,
+                  std::vector<int> numToIndex);
 
 #endif // SIMULATIONLOADER_H

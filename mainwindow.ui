@@ -148,6 +148,19 @@
          </widget>
         </item>
         <item>
+         <widget class="QPushButton" name="pushButtonContacts">
+          <property name="enabled">
+           <bool>false</bool>
+          </property>
+          <property name="text">
+           <string>Contacts</string>
+          </property>
+          <property name="toolTip">
+           <string>Charger et afficher les forces de contact (disponible si des fichiers contactD ont été détectés)</string>
+          </property>
+         </widget>
+        </item>
+        <item>
          <widget class="QPushButton" name="pushButtonExportImage">
           <property name="text">
            <string>Export Image</string>

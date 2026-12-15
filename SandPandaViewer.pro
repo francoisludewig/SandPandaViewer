@@ -15,8 +15,11 @@ SOURCES += \
     Model/sphere.cpp \
     Model/velocity.cpp \
     Repository/containerrepository.cpp \
+    Repository/contactrepository.cpp \
     Repository/simulationloader.cpp \
     Repository/sphererepository.cpp \
+    contactdialog.cpp \
+    contactrenderer.cpp \
     exportvideodialog.cpp \
     loadrangedialog.cpp \
     main.cpp \
@@ -33,8 +36,11 @@ HEADERS += \
     Model/sphere.h \
     Model/velocity.h \
     Repository/containerrepository.h \
+    Repository/contactrepository.h \
     Repository/simulationloader.h \
     Repository/sphererepository.h \
+    contactdialog.h \
+    contactrenderer.h \
     exportvideodialog.h \
     loadrangedialog.h \
     mainwindow.h \

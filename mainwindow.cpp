@@ -7,6 +7,7 @@
 #include <QMessageBox>
 
 #include "exportvideodialog.h"
+#include "contactdialog.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -16,6 +17,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(this, &MainWindow::new_directory, ui->openGLWidget, &MyGLWidget::loadDirectory);
     connect(this, &MainWindow::new_container_visual, ui->openGLWidget, &MyGLWidget::on_new_container_visual_parameter);
     connect(ui->openGLWidget, &MyGLWidget::updateCurrentfile, this, &MainWindow::onCurrentFileChanged);
+    connect(ui->openGLWidget, &MyGLWidget::contactsStateChanged, this, &MainWindow::onContactsStateChanged);
 }
 
 MainWindow::~MainWindow()
@@ -127,4 +129,20 @@ void MainWindow::on_pushButtonExportVideo_clicked()
     if (gl->exportVideo(path, dialog.fps(), dialog.first(), dialog.last(), dialog.step()))
         QMessageBox::information(this, tr("Export vidéo"),
                                  tr("Vidéo enregistrée :\n%1").arg(path));
+}
+
+void MainWindow::onContactsStateChanged()
+{
+    // Le bouton n'est proposé que si des fichiers de contacts ont été détectés
+    ui->pushButtonContacts->setEnabled(ui->openGLWidget->contactsDetected());
+}
+
+void MainWindow::on_pushButtonContacts_clicked()
+{
+    if (!contactDialog)
+        contactDialog = new ContactDialog(ui->openGLWidget, this);
+    contactDialog->refresh();
+    contactDialog->show();
+    contactDialog->raise();
+    contactDialog->activateWindow();
 }

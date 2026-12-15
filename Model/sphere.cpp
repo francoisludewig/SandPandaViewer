@@ -226,8 +226,8 @@ void Sphere::setFrame(int index, int species, double radius,
     }
 }
 
-void Sphere::Draw(int n){
-    sos.draw(x[n], y[n], z[n], r[n],
+void Sphere::Draw(int n, double radiusScale){
+    sos.draw(x[n], y[n], z[n], r[n] * radiusScale,
              nx[n], ny[n], nz[n],
              tx[n], ty[n], tz[n],
              sx[n], sy[n], sz[n]);
