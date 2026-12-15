@@ -10,7 +10,7 @@ class SphereRepository
 {
 public:
     SphereRepository();
-    void Draw(int n);
+    void Draw(int n, double radiusScale = 1.0);
     int getN() const {return N;}
 
     // Nombre de fichiers grain_0.txt, grain_1.txt, ... consécutifs dans <directory>/Out
@@ -25,8 +25,18 @@ public:
     bool load(const std::string& directory,
               const std::vector<int>& fileNumbers,
               const std::function<bool(int)>& onFileLoaded = {});
+    // Nombre de sphères et accès à la position / au rayon de la sphère i à l'image n
+    int sphereCount() const { return static_cast<int>(spheres.size()); }
+    const Sphere &sphere(int i) const { return spheres[i]; }
+    double meanRadius(int n) const;
+
+    // numToIndex()[num] = indice de la sphère dont le n° SandPanda (1re colonne de
+    // grain_<n>.txt) vaut num ; -1 si aucune. Sert à relier les fichiers de contacts.
+    const std::vector<int> &numToIndex() const { return numToIndexTable; }
+
 private:
     std::vector<Sphere> spheres {};
+    std::vector<int> numToIndexTable {};
     int N = 0;
 };
 

@@ -24,7 +24,13 @@ public:
                   double pvx, double pvy, double pvz,
                   double pwx, double pwy, double pwz);
 
-    void Draw(int n);
+    void Draw(int n, double radiusScale = 1.0);
+
+    // Position et rayon à l'image n
+    double X(int n) const { return x[n]; }
+    double Y(int n) const { return y[n]; }
+    double Z(int n) const { return z[n]; }
+    double R(int n) const { return r[n]; }
 
 private:
     std::vector<double> x{},y{},z{};

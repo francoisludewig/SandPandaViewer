@@ -10,6 +10,8 @@
 #include <vector>
 #include "Repository/sphererepository.h"
 #include "Repository/containerrepository.h"
+#include "Repository/contactrepository.h"
+#include "contactrenderer.h"
 
 class MyGLWidget : public QOpenGLWidget, public QOpenGLFunctions
 {
@@ -30,6 +32,18 @@ public:
     int displayedFileNumber() const;
     bool exportCurrentImage(const QString &path);
     bool exportVideo(const QString &path, int fps, int first, int last, int step);
+
+    // Contacts (chargés seulement à la demande : fichiers volumineux)
+    bool contactsDetected() const { return contactDetection.filesFound > 0; }
+    bool contactsLoaded() const { return ctr.isLoaded(); }
+    bool contactsLoading() const { return loadingContacts; }
+    const ContactRepository::Detection &contactDetectionInfo() const { return contactDetection; }
+    std::uint64_t contactsMemory() const { return ctr.memoryBytes(); }
+    const ContactDisplaySettings &contactSettings() const { return contactDisplay; }
+    void setContactSettings(const ContactDisplaySettings &settings);
+    int currentContactCount() const;     // contacts de l'image courante
+    double currentReferenceForce() const;
+    int lastDrawnContacts() const { return drawnContacts; }
 
 protected:
     void initializeGL() override;
@@ -57,6 +71,16 @@ private:
     bool loading = false;
     bool exporting = false;
 
+    // Contacts
+    QString currentDirectory;
+    ContactRepository ctr {};
+    ContactRepository::Detection contactDetection {};
+    ContactRenderer contactRenderer {};
+    ContactDisplaySettings contactDisplay {};
+    bool loadingContacts = false;
+    int drawnContacts = 0;
+    void detectContacts();
+
     void prepare();
     double posX = 0, posY = 0;
     double zoom;
@@ -67,10 +91,16 @@ private:
 
 signals:
     void updateCurrentfile(int);
+    // Détection, chargement ou déchargement des contacts
+    void contactsStateChanged();
+    // Émis après chaque rendu lorsque des contacts sont chargés (nombre affiché à jour)
+    void contactsDrawn();
 
 public slots:
     void loadDirectory(QString directory);
     void on_new_container_visual_parameter(QString directory);
+    void loadContacts();
+    void unloadContacts();
 };
 
 #endif // MYGLWIDGET_H

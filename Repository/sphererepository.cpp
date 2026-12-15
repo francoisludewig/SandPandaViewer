@@ -83,6 +83,7 @@ bool SphereRepository::load(const std::string& directory,
     namespace fs = std::filesystem;
 
     spheres.clear();
+    numToIndexTable.clear();
     N = 0;
     const int M = static_cast<int>(fileNumbers.size());
     if (M == 0)
@@ -119,6 +120,9 @@ bool SphereRepository::load(const std::string& directory,
         }
 
         const int n = std::min(count, static_cast<int>(spheres.size()));
+        std::vector<int> nums;
+        if (createSpheres)
+            nums.assign(n, -1);
         double v[VALUES_PER_LINE];
         for (int i = 0; i < n && p < end; ++i) {
             // Chaque ligne est analysée séparément : une ligne erronée n'affecte pas les suivantes
@@ -133,11 +137,21 @@ bool SphereRepository::load(const std::string& directory,
                 std::cerr << "Sphere: parsing error, sphere " << i << " in file " << pathOf(k) << "\n";
                 continue;
             }
+            if (createSpheres)
+                nums[i] = static_cast<int>(v[0]);
             spheres[i].setFrame(k, static_cast<int>(v[1]), v[2],
                                 v[3], v[4], v[5],
                                 v[6], v[7], v[8], v[9],
                                 v[10], v[11], v[12],
                                 v[13], v[14], v[15]);
+        }
+        if (createSpheres) {
+            // Table n° SandPanda -> indice (le premier fichier fixe l'ordre des sphères)
+            const int maxNum = nums.empty() ? -1 : *std::max_element(nums.begin(), nums.end());
+            numToIndexTable.assign(maxNum + 1, -1);
+            for (int i = 0; i < n; ++i)
+                if (nums[i] >= 0)
+                    numToIndexTable[nums[i]] = i;
         }
         return true;
     };
@@ -190,11 +204,20 @@ bool SphereRepository::load(const std::string& directory,
 }
 
 
-void SphereRepository::Draw(int n) {
+void SphereRepository::Draw(int n, double radiusScale) {
     if(n >=0 && n < N) {
         for(auto& sph : spheres)
-            sph.Draw(n);
+            sph.Draw(n, radiusScale);
     }
+}
+
+double SphereRepository::meanRadius(int n) const {
+    if (n < 0 || n >= N || spheres.empty())
+        return 0;
+    double sum = 0;
+    for (const auto &sph : spheres)
+        sum += sph.R(n);
+    return sum / spheres.size();
 }
 
 

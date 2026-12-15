@@ -80,3 +80,37 @@ void loadSimulation(QPromise<SimulationData>& promise,
     promise.setProgressValue(maximum);
     promise.addResult(std::move(data));
 }
+
+void loadContacts(QPromise<ContactRepository>& promise,
+                  QString directory,
+                  std::vector<int> fileNumbers,
+                  std::vector<int> numToIndex)
+{
+    const std::string dir = directory.toStdString();
+
+    std::vector<std::uintmax_t> sizes;
+    sizes.reserve(fileNumbers.size());
+    std::uintmax_t total = 0;
+    for (int n : fileNumbers) {
+        sizes.push_back(ContactRepository::fileSize(dir, n));
+        total += sizes.back();
+    }
+
+    const std::uintmax_t unit = std::max<std::uintmax_t>(1, total / std::numeric_limits<int>::max() + 1);
+    const int maximum = std::max(1, static_cast<int>(total / unit));
+    promise.setProgressRange(0, maximum);
+    promise.setProgressValueAndText(0, QObject::tr("Chargement des contacts..."));
+
+    std::uintmax_t bytesRead = 0;
+    ContactRepository contacts;
+    const bool ok = contacts.load(dir, fileNumbers, numToIndex, [&](int k) {
+        bytesRead += sizes[k];
+        promise.setProgressValue(static_cast<int>(bytesRead / unit));
+        return !promise.isCanceled();
+    });
+    if (!ok)
+        return;   // annulé
+
+    promise.setProgressValue(maximum);
+    promise.addResult(std::move(contacts));
+}
