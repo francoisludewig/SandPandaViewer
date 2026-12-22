@@ -1,7 +1,9 @@
 # SandPandaViewer — annexe technique
 
+*[English version](TECHNICAL.md)*
+
 Ce document décrit les fichiers lus, l'architecture et les choix techniques de SandPandaViewer (branche
-`main`). Pour une présentation générale, voir le [README](../README.md).
+`main`). Pour une présentation générale, voir le [README](../README.fr.md).
 
 ## Fichiers lus
 
@@ -9,7 +11,7 @@ SandPandaViewer lit le dossier `Out/` d'une simulation SandPanda :
 
 | Fichier | Contenu utilisé |
 |---|---|
-| `Out/grain_<n>.txt` | une ligne par sphère : `n sp r x y z q0 q1 q2 q3 vx vy vz wx wy wz body nhb` |
+| `Out/grain_<n>.txt` | une ligne par sphère : `n sp r x y z q0 q1 q2 q3 vx vy vz wx wy wz -9 -9` |
 | `Out/container_<n>.txt` | position, orientation et dimensions des parois |
 
 Les fichiers sont comptés à partir de `grain_0.txt` tant que les numéros se suivent. La fenêtre de
@@ -67,8 +69,6 @@ graphique.
 
 ## Limites connues
 
-- Les bodies (`particle_<n>.txt`) et les sphères creuses (`hollowBall_<n>.txt`) ne sont pas encore
-  affichés.
 - La vidéo a la résolution de la fenêtre. Pour une résolution fixe, il faudrait rendre dans un
   framebuffer hors écran de la taille voulue.
 - Toutes les images choisies sont gardées en mémoire. Pour de très longues simulations, utiliser un
